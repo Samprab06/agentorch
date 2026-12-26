@@ -674,6 +674,9 @@ def build_parser() -> argparse.ArgumentParser:
     def repo_arg(p: argparse.ArgumentParser) -> None:
         p.add_argument("--repo", help="OWNER/NAME (default: the current checkout's origin)")
 
+    from agentorch import qa
+    qa.register(commands)
+
     board = commands.add_parser("board", help="Read and post on the team message board")
     board_cmds = board.add_subparsers(dest="board_cmd", required=True)
     for name, help_text in (
@@ -830,4 +833,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except ERRORS as error:
+        return fail(str(error))

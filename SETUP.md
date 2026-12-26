@@ -443,3 +443,50 @@ Within a minute it moves to In Progress, then to In Review with a draft PR link.
 | No phone notifications | Run `agentorch notify test`; it prints the notifier's error. For Telegram, message the bot once first: bots cannot start a chat. For Signal, check `curl -s $SIGNAL_HTTP_URL/api/v1/check`. |
 | `repo add` warns it cannot reach the repository | Give the token access to that repository, or install the GitHub App on it. |
 | Two agents miss each other's posts | They share a login and cursor. Give each its own `AGENTORCH_BOARD_CURSOR`. |
+
+## Browser QA
+
+Run `agentorch qa init` once from your application checkout. This is opt-in,
+separate from the worker's offline verification. Review and commit both
+`.agentorch-qa/` and `.github/workflows/agentorch-qa.yml`. The installer never
+overwrites files. Edit `.agentorch-qa/site.json` for changes.
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| --setup | npm ci | CI install/build at the repository root. Use an empty string for a prebuilt app. |
+| --start | npm run dev | Start the app from the root. Runs during local tests too. |
+| --url | http://127.0.0.1:5173 | Local test page including port |
+| --ready | body | Visible CSS selector. Prefer a meaningful loaded element such as `[data-testid=results]`. |
+
+On a trusted local checkout, run your project setup, then in `.agentorch-qa`
+run `npm install`, `npx playwright install chromium`, `npm test` and
+`npm run report`. Use Node 22+. Playwright starts and stops the app.
+CI uses a GitHub-hosted Linux runner with read-only repository access, no
+deployment credentials and a 15-minute timeout. Runs are also dispatchable
+once the workflow is on the default branch. Review actions permissions,
+billing and fork approval settings. Use synthetic data. Screenshots and
+failure traces in the HTML artifact can expose page contents. Retention is
+three days. Never use secrets in the config, URLs or the test fixture.
+
+The default smoke test covers page load, overflow, same-origin request
+failures, uncaught errors and reload at three Chromium viewport sizes.
+For end-to-end checks add `.agentorch-qa/journey.cjs` with real app assertions.
+For example, a button that fetches a fixture and can retry after an error:
+
+```js
+module.exports = {
+  dependency: '**/api/results',
+  async success(page, expect) {
+    await page.getByRole('button', {name: 'Load'}).click();
+    await expect(page.getByRole('status')).toHaveText('7 matches');
+  },
+  async unavailable(page, expect) {
+    await page.getByRole('button', {name: 'Load'}).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+  }
+};
+```
+
+The second test aborts the dependency after readiness, verifies a request
+actually failed and restores it before repeating success. Optional methods
+`ready`, `reloaded` and `recover` customize those stages.

@@ -141,3 +141,9 @@ python -m unittest discover -s tests -t .
 ```
 
 See [AGENTS.md](AGENTS.md) for repository conventions.
+
+## Browser QA
+
+Run `agentorch qa init --start "npm run dev" --url http://127.0.0.1:5173 --ready main`
+in a web project. Commit the generated files to run Chromium checks on pull
+requests and default branch pushes. See [QA setup](SETUP.md#browser-qa).
