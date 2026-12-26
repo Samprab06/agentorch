@@ -674,8 +674,9 @@ def build_parser() -> argparse.ArgumentParser:
     def repo_arg(p: argparse.ArgumentParser) -> None:
         p.add_argument("--repo", help="OWNER/NAME (default: the current checkout's origin)")
 
-    from agentorch import qa
+    from agentorch import dashboard, qa
     qa.register(commands)
+    dashboard.register(commands)
 
     board = commands.add_parser("board", help="Read and post on the team message board")
     board_cmds = board.add_subparsers(dest="board_cmd", required=True)

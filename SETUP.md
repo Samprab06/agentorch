@@ -490,3 +490,126 @@ module.exports = {
 The second test aborts the dependency after readiness, verifies a request
 actually failed and restores it before repeating success. Optional methods
 `ready`, `reloaded` and `recover` customize those stages.
+
+## Team dashboard
+
+### First run on each laptop
+
+Use a trusted personal Linux session, including WSL on Windows. The server is
+loopback-only and trusts the local operating system user environment. Do not
+expose it through a public proxy or run it on a shared shell host. GitHub is
+the shared store. Each laptop serves the same team view locally and acts with
+its owner's GitHub permissions. No hosted dashboard or shared account is needed.
+
+From the AgentOrch checkout, in an activated virtual environment:
+
+```sh
+python3 -m pip install .
+agentorch dashboard --demo --open
+```
+
+The demo does not connect to GitHub or any providers. Stop with Ctrl+C.
+Use the printed address, normally http://127.0.0.1:8765, in a Windows browser
+if opening a browser from WSL doesn't work. Use the literal IP shown.
+
+### Connect once, then join
+
+Choose a GitHub project with Issues and Actions enabled. Use a **private**
+repository for usage, with access limited to the team. Use a separate private
+repo for capacity if the project is public or will become public. Existing
+issue history can become visible if a private repository is published. No
+tokens, account identifiers from AI providers, prompt text or raw responses
+belong in either issue. Only the dashboard roster, availability, service names,
+usage percentages, sources and timestamps are shared. All readers of the
+private repository can see the data, including issue comment edit history.
+
+Each person signs in to GitHub inside their own WSL or Linux shell. Use
+`gh auth login` or a personal GH_TOKEN with repository metadata, Issues read/write
+on both repositories and Actions read on the project (write for manual runs).
+The CLI checks GH_TOKEN and GITHUB_TOKEN before gh. Avoid a bot or worker token.
+All four logins need access to the project and must be assignable there.
+
+Replace the repository names and example user names below. One person runs:
+
+```sh
+agentorch dashboard --repo org/app --team-repo org/private-team --members alice bob cam dan --sync codex
+```
+
+This creates or reuses one private issue labelled `agent:capacity` for that
+project. The command must include the current user's login. To change the roster,
+edit the members array in the issue body. Restart each dashboard after changes.
+Use repository permissions to revoke access. The roster only filters status and
+assignment choices. Keep one dashboard process per login and project.
+
+The other teammates run one command each. The first teammate can also drop
+`--members` on subsequent starts. Examples for three different laptops:
+
+```sh
+agentorch dashboard --repo org/app --team-repo org/private-team --sync claude go
+agentorch dashboard --repo org/app --team-repo org/private-team --sync codex
+agentorch dashboard --repo org/app --team-repo org/private-team
+```
+
+| CLI option | Default | Purpose |
+| --- | --- | --- |
+| --repo | current project | GitHub issues and QA runs. Supply explicitly for automatic usage if --team-repo is absent. |
+| --team-repo | project repo | Private repository for the quota issue. Checked before each sync. |
+| --members | existing roster | One-time setup with space-separated GitHub logins, up to 32 |
+| --sync | off | Read one or more of codex, claude, go every five minutes while the command runs |
+| --port | 8765 | Local port, or 0 for an available port |
+| --open | off | Ask the OS to launch a browser |
+| --demo | off | Simulate the entire UI in memory. No GitHub, quota readers or actual QA dispatch. |
+
+### Where the numbers come from
+
+- **Codex** uses the signed-in local [app-server](https://developers.openai.com/codex/app-server/)
+  and `account/rateLimits/read`. Install and sign into the Codex CLI inside the
+  same environment. This reads primary and secondary windows of the default
+  bucket. Other buckets and prepaid credit balances are excluded.
+- **OpenCode Go** needs OPENCODE_GO_API_KEY in the dashboard's local environment.
+  Use a secret manager. It reads [Go usage](https://opencode.ai/docs/console/go)
+  for the 5-hour, weekly and monthly windows. No inference requests are made.
+- **Claude Code** can send counters to a local adapter. Add the following
+  entry to your personal Claude Code settings, preserving other entries.
+  If you already use a [status line](https://code.claude.com/docs/en/statusline),
+  integrate the command with it instead of replacing your custom output.
+  The `agentorch` executable must be on Claude Code's PATH.
+
+```json
+{"statusLine":{"type":"command","command":"agentorch claude-status"}}
+```
+
+Claude Code provides available windows after a model response. The adapter
+keeps only those counters in the local AgentOrch state directory. It does not
+send any data itself. Start the dashboard with `--sync claude` to publish them.
+The reading time stays tied to the status update even when the dashboard
+checks the file again.
+
+Use **My quotas** to enter the remaining percentage and optional reset interval
+for other plans, adjust availability or remove a manual reading. A percentage is
+relative to that service. Expand a service to see each window. The summary uses
+the least remaining window. A passed reset or 90 minutes without an observation
+makes the reading stale. A failed poll preserves the previous reading. An empty
+account needs at least one fresh reading for automatic assignment.
+
+### Work and checks
+
+The visible tab refreshes every 30 seconds. Use refresh to fetch the latest
+board immediately. **New task** creates an ordinary GitHub issue in the project.
+Its details and title inherit that repository's visibility. Auto reranks at
+submission, considering only available members with fresh nonzero capacity,
+then fewest open assignments, then highest remaining percentage on their best
+available service. This is a suggestion based on workload, not a reservation.
+Pick a specific owner when skills or a particular model matter.
+
+Use the owner menu to reassign or clear a human issue. The circle closes the
+issue after confirmation. Worker issues remain visible and read-only here.
+Use the existing CLI to queue and approve worker jobs. The dashboard never
+automatically approves, launches AI tasks, merges or spends subscription credits.
+Linear tickets remain in the existing Linear CLI.
+
+For real QA, follow [Browser QA](#browser-qa) once in the target project.
+**Run QA** dispatches the installed workflow on the default branch. GitHub
+Actions may take a moment to show the new run. Select a run for logs and
+artifacts. If no workflow appears, verify the default branch, Actions settings
+and token scopes. The dashboard shows up to eight recent non-skipped runs.

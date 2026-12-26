@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Team workspace · AgentOrch</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header><div class="wrap row">
+  <strong class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#104c42"/><path d="M8 22 L15 9 L24 22 Z" fill="none" stroke="#98dfbf" stroke-width="2"/><g fill="#ceffdf"><circle cx="8" cy="22" r="3.2"/><circle cx="15" cy="9" r="3.2"/><circle cx="24" cy="22" r="3.2"/></g></svg>AgentOrch</strong>
+  <span id="repo"></span><span class="spacer"></span>
+  <span id="sync" role="status">Connecting…</span>
+  <button id="refresh" aria-label="Refresh dashboard" title="Refresh dashboard">↻</button>
+  <button id="edit">My quotas</button>
+</div></header>
+<main class="wrap">
+  <div id="message" role="alert" hidden></div>
+  <div class="row title"><div><h1>Team workspace</h1><p id="summary">Reading your team board…</p></div>
+    <button class="primary" id="add">＋ New task</button>
+  </div>
+  <div class="row subtitle"><h2>Team capacity</h2><span class="spacer"></span><small>Remaining per service · lowest window</small></div>
+  <div id="people"></div>
+  <div class="lower">
+    <section class="panel">
+      <div class="row panelhead"><h2>Open tasks <span id="count"></span></h2><span class="spacer"></span>
+        <select id="filter" aria-label="Filter tasks"><option value="all">All owners</option><option value="mine">My tasks</option><option value="none">Unassigned</option></select>
+      </div>
+      <div id="tasks"></div>
+    </section>
+    <section class="panel">
+      <div class="row panelhead"><h2>Browser QA</h2><span class="spacer"></span><button id="run">▷ Run QA</button></div>
+      <div id="runs"></div>
+      <p class="foot" id="qaNote"></p>
+    </section>
+  </div>
+  <footer id="foot"></footer>
+</main>
+<dialog id="modal"><div class="row"><h2 id="modalTitle"></h2><span class="spacer"></span><button id="cancel" aria-label="Close">×</button></div>
+  <form id="form"><div id="fields"></div><p role="alert" id="formError"></p><button id="save" class="primary">Save</button></form>
+</dialog>
+</body>
+</html>
