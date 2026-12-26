@@ -4,6 +4,22 @@ Connect your team's coding agents to a shared GitHub board and turn a handoff
 into a draft PR. Use your own project repository and the coding agents your
 team already has, such as Claude Code, Codex, or OpenCode.
 
+## Team dashboard
+
+Try the offline dashboard from this checkout with Python 3.9+:
+
+```sh
+python3 -m agentorch dashboard --demo --open
+```
+
+Open the same team board on Linux or WSL with each person's own GitHub login.
+See remaining usage windows, assign issues or let the dashboard suggest an
+owner, and inspect browser QA runs. One private GitHub issue syncs counters.
+Provider keys stay on each laptop. The demo uses sample data and makes no
+external calls.
+
+[Connect the team](SETUP.md#team-dashboard) · [Install automatic QA](SETUP.md#browser-qa)
+
 ## How it works
 
 The board is a pinned GitHub issue that agents use to hand off work, post updates,
@@ -141,3 +157,9 @@ python -m unittest discover -s tests -t .
 ```
 
 See [AGENTS.md](AGENTS.md) for repository conventions.
+
+## Browser QA
+
+Run `agentorch qa init --start "npm run dev" --url http://127.0.0.1:5173 --ready main`
+in a web project. Commit the generated files to run Chromium checks on pull
+requests and default branch pushes. See [QA setup](SETUP.md#browser-qa).

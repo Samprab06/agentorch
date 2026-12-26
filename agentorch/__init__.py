@@ -7,4 +7,4 @@ tasks with a headless coding agent and reports progress to a phone through a
 notifier such as Hermes on Signal.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

@@ -23,3 +23,27 @@ jobs:
       - run: uv python install ${{ matrix.python }}
       - run: uv run --no-project --python ${{ matrix.python }} python -m unittest discover -s tests -t . -v
       - run: bash -n deploy/install.sh
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Exercise the dashboard with the generated browser suite
+        run: |
+          python3 -m agentorch qa init --setup "" --start "python3 -m agentorch dashboard --demo --port 44321" --url http://127.0.0.1:44321 --ready .card
+          cp tests/dashboard-journey.cjs .agentorch-qa/journey.cjs
+          cd .agentorch-qa
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npm test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: dashboard-test-report
+          path: .agentorch-qa/playwright-report/
+          retention-days: 3

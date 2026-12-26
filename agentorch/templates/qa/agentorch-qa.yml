@@ -1,0 +1,38 @@
+name: agentorch qa
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: agentorch-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    if: github.event_name != 'push' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare project
+        run: node -e "const {setup}=require('./.agentorch-qa/site.json'); if (setup) require('node:child_process').execSync(setup,{stdio:'inherit'})"
+      - name: Test desktop, laptop and phone
+        working-directory: .agentorch-qa
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npm test
+      - name: Save report, screenshots and failure traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-report
+          path: .agentorch-qa/playwright-report/
+          retention-days: 3
+          if-no-files-found: ignore
