@@ -7,7 +7,7 @@ module.exports = defineConfig({
   retries: 0,
   forbidOnly: true,
   timeout: 45000,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: [[process.env.GITHUB_ACTIONS ? 'github' : 'list'], ['html', { open: 'never' }]],
   use: {
     baseURL: url,
     browserName: 'chromium',

@@ -92,7 +92,7 @@ def poll_usage(http, done):
         done.wait(300)
 
 
-def command(args):
+def connect(args):
     if args.demo:
         from agentorch.demo import Demo
         fake = Demo()
@@ -107,13 +107,24 @@ def command(args):
             raise ValueError("Give an explicit --repo or --team-repo before publishing automatic readings")
         auth = provider_from_env()
         team = Team(GitHub(repo, auth), GitHub(private_repo, auth), args.members, args.sync)
+    return team
+
+
+def command(args):
+    return serve(args, connect(args))
+
+
+def serve(args, team, worker=None):
     if not 0 <= args.port <= 65535:
         raise ValueError("Invalid port")
-    done = threading.Event()
+    done = worker.done if worker else threading.Event()
     with server(team, args.port, args.demo) as http:
         url = f"http://127.0.0.1:{http.server_port}"
         print(f"{'Offline demo' if args.demo else team.project.repository} | {url}", flush=True)
-        if team.sources:
+        if worker:
+            thread = threading.Thread(target=worker.loop, daemon=True)
+            thread.start()
+        elif team.sources:
             print(f"Syncing usage to {team.team.repository} issue #{team.issue} as {team.me}", flush=True)
             threading.Thread(target=poll_usage, args=(http, done), daemon=True).start()
         if args.open:
@@ -124,17 +135,29 @@ def command(args):
             pass
         finally:
             done.set()
+            if worker:
+                thread.join()
     return 0
 
 
-def register(commands):
-    ui = commands.add_parser("dashboard", help="Open the shared tasks, usage and QA dashboard")
+def options(ui):
     ui.add_argument("--repo", help="Target GitHub repository OWNER/REPO")
     ui.add_argument("--team-repo", help="Private GitHub repository for capacity reports (defaults to --repo)")
     ui.add_argument("--members", nargs="+", help="Initialize capacity issue with these GitHub logins once")
     ui.add_argument("--port", type=int, default=8765)
     ui.add_argument("--sync", choices=list(quotas.METERED), nargs="+", default=[])
     ui.add_argument("--open", action="store_true", help="Open the browser on launch")
+
+
+def register(commands):
+    from agentorch import join
+    laptop = commands.add_parser("join", help="Serve the dashboard and run approved BanyanCode jobs")
+    options(laptop)
+    laptop.add_argument("--model", action="append", default=[], help="Service=provider/model, omit to list")
+    laptop.add_argument("--banyancode", default="banyancode")
+    laptop.set_defaults(func=join.command, demo=False)
+    ui = commands.add_parser("dashboard", help="Open the shared tasks, usage and QA dashboard")
+    options(ui)
     ui.add_argument("--demo", action="store_true", help="Local sample data, no credentials or GitHub calls")
     ui.set_defaults(func=command)
     status = commands.add_parser("claude-status", help="Read sanitized quota counters from Claude Code statusLine")

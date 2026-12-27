@@ -1,11 +1,11 @@
-"""GitHub-backed dashboard state. No new server credentials or task executor."""
+"""GitHub-backed dashboard state and explicit laptop task creation."""
 from __future__ import annotations
 
 import json
 import threading
 import time
 
-from agentorch import labels, quotas, tasks
+from agentorch import labels, quotas, tasks, laptops
 from agentorch.config import valid_login
 from agentorch.github import GitHubError, NETWORK_ERRORS
 from agentorch.qa import WORKFLOW
@@ -75,6 +75,8 @@ def ticket(item):
     names = tasks.label_names(item)
     state = next((s.split(":")[1] for s in (labels.RUNNING, labels.REVIEW, labels.FAILED,
                   labels.CANCELLED, labels.QUEUED, labels.BLOCKED) if s in names), "")
+    if laptops.LABEL in names:
+        state = "laptop"
     return {"id": item["number"], "title": item["title"], "worker": state,
             "owners": [a["login"].lower() for a in item.get("assignees", [])]}
 
@@ -88,7 +90,9 @@ def people_view(roster, reports):
         for service, meter in report["meters"].items():
             expired = any(w["reset"] and w["reset"] <= now for w in meter["windows"])
             meters[service] = dict(meter, stale=bool(expired or now - meter["at"] > STALE))
-        result.append(dict(login=login, status=report["status"], meters=meters))
+        worker = report.get("laptop")
+        result.append(dict(login=login, status=report["status"], meters=meters,
+                           laptop=worker if worker and now-worker["at"] < 120 else None))
     return result
 
 
@@ -103,9 +107,11 @@ class Team:
         self.branch = project.get("")["default_branch"]
         self.cached = None
 
-    def reports(self):
+    def reports(self, rows=None):
         reports, ids = {}, {}
-        for row in self.team.comments(self.issue):
+        if rows is None:
+            rows = self.team.comments(self.issue)
+        for row in rows:
             login = ((row.get("user") or {}).get("login") or "").lower()
             body = row.get("body") or ""
             if login not in self.roster or not body.startswith(PREFIX) or len(body) > 12000:
@@ -144,9 +150,19 @@ class Team:
             if not force and self.cached and time.time() - self.cached["at"] < 20:
                 return self.cached
             private(self.team)
-            people = people_view(self.roster, self.reports()[0])
-            tickets = [ticket(i) for i in self.project.paginate("/issues", state="open", sort="updated")
-                       if self.eligible(i)]
+            rows = self.team.comments(self.issue)
+            people = people_view(self.roster, self.reports(rows)[0])
+            jobs = laptops.jobs(rows, self.roster)
+            tickets = []
+            for item in self.project.paginate("/issues", state="open", sort="updated"):
+                if not self.eligible(item):
+                    continue
+                entry = ticket(item)
+                tickets.append(entry)
+                job = jobs.get(entry["id"])
+                if job and entry["worker"] == "laptop":
+                    state = job["state"] if laptops.matches(item, job) else "approval changed"
+                    entry.update(worker=state, laptop=job["owner"], pr=job.get("pr"))
             qa, warning = [], ""
             try:
                 runs = self.project.get(f"/actions/workflows/{WORKFLOW}/runs", per_page=30)
@@ -201,6 +217,10 @@ class Team:
                 self.project.request("POST", f"/actions/workflows/{WORKFLOW}/dispatches", {"ref": self.branch})
                 return
             owner = data.get("owner", "")
+            laptop = action == "create" and owner == ":laptop"
+            if laptop:
+                owner = ""
+                private(self.team)
             if owner == ":auto":
                 owner = self.snapshot(force=True)["recommended"]
                 if not owner:
@@ -214,7 +234,14 @@ class Team:
                 if (not isinstance(title, str) or not 1 <= len(title.strip()) <= 200
                         or not isinstance(body, str) or len(body) > 8000):
                     raise ValueError("Supply a title and up to 8000 characters of details")
+                if laptop:
+                    self.project.ensure_label(laptops.LABEL, "486BBB", "Approved laptop task")
+                    assignment["labels"] = [laptops.LABEL]
                 item = self.project.request("POST", "/issues", dict(assignment, title=title.strip(), body=body))
+                if laptop:
+                    if laptops.LABEL not in tasks.label_names(item):
+                        raise ValueError("Issue created without laptop label. Check project write access.")
+                    laptops.post(self, item["number"], "queued", digest=tasks.fingerprint(item))
             elif action in ("assign", "complete"):
                 number = data.get("id")
                 if type(number) is not int or number <= 0:

@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 
 from agentorch.config import state_home
 
-SERVICES = ("Codex", "Claude", "OpenCode Go", "Gemini EDU", "Kiro", "Copilot", "Grok", "Purdue", "Local")
+SERVICES = ("Codex", "Claude", "OpenCode Go", "Gemini EDU", "Kiro", "Copilot", "Grok", "Purdue", "OpenCode Free", "Local")
 WINDOWS = ("Primary", "Secondary", "5h", "7d", "Month", "Manual")
 METERED = {"codex": "Codex", "claude": "Claude", "go": "OpenCode Go"}
 
@@ -46,6 +46,11 @@ def clean(data):
             raise ValueError("Invalid windows")
         report["meters"][name] = {"at": stamp, "auto": meter.get("auto") is True,
                                   "windows": [window(r.get("name"), r.get("used"), r.get("reset")) for r in rows]}
+    worker = data.get("laptop")
+    if isinstance(worker, dict) and type(worker.get("at")) is int and 0 < worker["at"] <= time.time()+60:
+        services = worker.get("services")
+        if isinstance(services, list) and all(s in SERVICES for s in services):
+            report["laptop"] = dict(at=worker["at"], busy=worker.get("busy") is True, services=services)
     return report
 
 

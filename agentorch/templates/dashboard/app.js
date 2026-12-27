@@ -51,6 +51,8 @@ function card(person, index) {
   header.append(node('span','avatar c'+index%4,person.login.slice(0,2).toUpperCase()),
     name,node('span','spacer'),badge(person.status, {available:'good',busy:'warn'}[person.status] || ''));
   c.append(header);
+  if (person.laptop) c.append(node('p','metric','BanyanCode · '+(person.laptop.busy?'working':'online')+
+    ' · '+(person.laptop.services.join(', ')||'waiting for quota')));
   if (!Object.keys(person.meters).length) c.append(node('p','metric','No usage reported yet.'));
   for (const [service, meter] of Object.entries(person.meters)) {
     const tight = meter.windows.reduce((a,b) => a.used>b.used?a:b);
@@ -78,6 +80,7 @@ function owners(selected, auto=false) {
   const select = node('select');
   select.name = 'owner';
   select.add(new Option('Unassigned',''));
+  if (auto) select.add(new Option('BanyanCode · auto route',':laptop'));
   if (auto && state.recommended) select.add(new Option('Auto · '+state.recommended,':auto'));
   for (const p of state.people) select.add(new Option(p.login,p.login));
   if (selected && ![...select.options].some(o=>o.value===selected)) select.add(new Option(selected,selected));
@@ -100,7 +103,10 @@ function tasks() {
       r.append(done);
     }
     r.append(node('span','number','#'+t.id),link(t.title,'issues/'+t.id));
-    if (t.worker) r.append(badge('Worker · '+t.worker,''));
+    if (t.worker) {
+      if (t.pr) r.append(link('PR #'+t.pr,'pull/'+t.pr,'number'));
+      r.append(badge((t.laptop||'Worker')+' · '+t.worker,t.worker==='failed'?'bad':t.worker==='passed'?'good':''));
+    }
     else {
       const select = owners(t.owners.join(', '));
       select.setAttribute('aria-label','Assign #'+t.id);
@@ -211,7 +217,7 @@ $('add').onclick=()=>{
   Object.assign(body,{name:'body',maxLength:8000,rows:4,placeholder:'Acceptance check, files, dependencies…'});
   dialog('New task',[field('Task title',title),field('Details',body),
     field('Assign to',owners(state.recommended?':auto':'',true)),
-    node('p','','Creates a human task in '+state.repo+'. Auto picks a fresh, available teammate at save time.')],
+    node('p','','Choosing BanyanCode approves this task for a connected laptop, a draft PR and up to two QA repairs. Other choices assign human work.')],
     'Create task',f=>({action:'create',...f}));
 };
 $('edit').onclick=()=>{

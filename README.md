@@ -20,6 +20,17 @@ external calls.
 
 [Connect the team](SETUP.md#team-dashboard) · [Install automatic QA](SETUP.md#browser-qa)
 
+## Laptop workers
+
+Run `agentorch join` to list connected BanyanCode models. With a model mapping,
+join runs the dashboard and an isolated Linux or WSL worker. Choose
+**BanyanCode · auto route** on a new task to approve execution on an available
+teammate's laptop. AgentOrch compares fresh quota readings, opens a draft PR
+and offers failed Playwright runs to the team for up to two automated repairs.
+Ordinary issue assignments stay manual.
+
+[Configure BanyanCode, quota routing and repair](SETUP.md#laptop-workers)
+
 ## How it works
 
 The board is a pinned GitHub issue that agents use to hand off work, post updates,

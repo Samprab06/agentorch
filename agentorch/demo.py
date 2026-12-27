@@ -64,6 +64,14 @@ class Demo:
     def issue(self, number):
         return self.issues[number]
 
+    def ensure_label(self, *args):
+        pass
+
+    def comment(self, number, body):
+        row = dict(id=len(self.rows)+10, user={"login": self.login()}, body=body)
+        self.rows.append(row)
+        return row
+
     def request(self, method, path, data):
         data = dict(data)
         if path.startswith("/issues/comments/"):
@@ -73,7 +81,7 @@ class Demo:
             self.run("main", "queued", time.time())
             return
         number = 21 + len(self.issues) if method == "POST" else int(path.split("/")[-1])
-        item = self.issues.setdefault(number, {"number": number, "state": "open"})
+        item = self.issues.setdefault(number, {"number": number, "state": "open", "user": {"login": self.login()}})
         if "assignees" in data:
             data["assignees"] = [{"login": owner} for owner in data["assignees"]]
         item.update(data)

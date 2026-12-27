@@ -613,3 +613,111 @@ For real QA, follow [Browser QA](#browser-qa) once in the target project.
 Actions may take a moment to show the new run. Select a run for logs and
 artifacts. If no workflow appears, verify the default branch, Actions settings
 and token scopes. The dashboard shows up to eight recent non-skipped runs.
+
+## Laptop workers
+
+Use one `agentorch join` per GitHub login on Linux or WSL2. It starts the
+dashboard and one worker together. Teammates who only want the dashboard can
+still run `agentorch dashboard`. No inbound port or Oracle server is required.
+
+**Trust boundary.** Only join a trusted project with a private capacity
+repository controlled by your team. All roster members can authorize model
+usage on your laptop. Anyone able to edit the roster could grant this access
+on the next startup. Keep scripts, agent settings and provider integrations
+in both the project and worker profile under trusted control. The sandbox has
+network access and a persistent worker profile. Use a dedicated account or
+profile with limited provider rights and keep credentials out of the checkout.
+Keep the project and team issue private if task details are confidential.
+
+### Once per project
+
+1. Follow [Team dashboard](#team-dashboard) to create the private roster. Use a
+   GitHub user with Issues read/write on both repositories, project Contents
+   and Pull requests read/write, Actions and Checks read, and Actions write
+   for manual QA. Each teammate uses their own GitHub login. Enable draft PRs.
+2. Install [Browser QA](#browser-qa) in the target project and commit the
+   generated workflow and tests to the default branch. If already installed,
+   add the Playwright `github` reporter alongside HTML in CI so failed browser
+   assertions appear in GitHub Checks annotations. Add the app's actual user
+   journey. Run a test PR before the event.
+3. Reserve `agentorch/laptop-<issue>` branches for the workers. Allow regular
+   pushes to those branches. Keep merges under human control.
+
+### Once per laptop
+
+Install Python 3.9+, Git, gh, Bubblewrap and the native Linux
+[BanyanCode release](https://github.com/EkagraAgarwal/BanyanCode/releases)
+inside Linux or WSL. Tested with BanyanCode 26.12.8. Use the native executable
+on PATH, since an npm shell wrapper may need files outside the sandbox.
+Run these commands in Bash. Use the same shell environment for quota readers.
+
+```sh
+python3 -m venv ~/.venvs/agentorch
+source ~/.venvs/agentorch/bin/activate
+python -m pip install 'git+https://github.com/Samprab06/agentorch@feature/team-dashboard'
+gh auth login
+profile="${XDG_STATE_HOME:-$HOME/.local/state}/agentorch/banyan-home"
+mkdir -p -m 700 "$profile"
+HOME="$profile" XDG_CONFIG_HOME="$profile/.config" XDG_DATA_HOME="$profile/.local/share" \
+  XDG_STATE_HOME="$profile/.local/state" banyancode auth login
+agentorch join
+```
+
+Without a model, join lists up to 100 connected model IDs and exits. Use
+the exact ID for a provider you control. A dashboard meter only measures
+capacity. It does not grant inference access. Configure BanyanCode login
+separately and verify the model bills the same account the meter measures.
+Use the **My quotas** dialog for manual readings, including OpenCode Free
+and Local. If a free model is already listed, its use needs no additional
+login. Only report capacity you actually have.
+
+### Start a shift
+
+Replace the example names and model ID. Repeat `--model` for distinct
+accounts. This example uses the OpenCode Go dashboard reader, which needs
+OPENCODE_GO_API_KEY in the local environment.
+
+```sh
+agentorch join --repo org/app --team-repo org/private-team \
+  --model 'OpenCode Go=opencode-go/REPLACE_WITH_MODEL' --sync go --open
+```
+
+| Option | Default | Behavior |
+| --- | --- | --- |
+| --model SERVICE=provider/model | List models and exit | Repeat once per quota service, using exact dashboard spelling |
+| --banyancode PATH | banyancode | Native Linux executable |
+| --repo, --team-repo, --members, --port, --sync, --open | Same as dashboard | Shared dashboard options, automatic readers refresh every four minutes between jobs |
+
+### Dispatch and recovery
+
+Choose **New task → Assign to → BanyanCode · auto route**. Creating it
+approves the exact issue title and body, a draft PR and up to two repairs.
+Human assignments never dispatch. The dashboard stores a fingerprint on the
+private capacity issue. A project label alone cannot launch a job. Keep
+private job receipts intact. Each state change references the previous
+comment and the first valid claim wins. This small-team queue uses GitHub
+polling, with a limit of 2,000 comments per issue. Use a fresh capacity issue
+for a new event after all outstanding work finishes.
+
+- Each worker polls about every 30 seconds. Routing skips busy, away or
+  disconnected workers, unavailable readers and stale or reset meters.
+  Heartbeats expire after two minutes. The highest remaining percentage
+  across eligible services wins, measured by the tightest window. Local
+  models come last. Below 10% no new task starts. A task can still exhaust a
+  window while running. Set **My quotas → Away** to pause new claims.
+- The worker runs BanyanCode via stdio MCP in Bubblewrap on a temporary
+  clone with read-only Git metadata. It requests the edits policy, no
+  subtasks, 40 steps and 900 seconds. AgentOrch checks the diff and refuses
+  changes to workflows, QA files, .gitmodules and .env files. The parent
+  process pushes a regular commit and opens a draft PR. No auto-merge.
+- The publishing worker watches the exact draft head for the AgentOrch
+  pull request workflow. Keep it online or restart join under that login.
+  Missing workflows leave the task in QA. A failed run queues a repair on
+  any eligible worker with up to 4,000 characters of failure annotations.
+  Screenshots and traces remain in Actions for human review. Repair commits
+  update that draft. A third failure requires review.
+- Close the issue to stop work. Editing the approved text, changing the PR
+  head, closing the draft or marking it ready blocks further publication.
+  After a crash restart join on the same account. Interrupted edits are
+  marked failed. Inspect the branch and PR before creating a replacement
+  task. Network failures during push or PR creation may leave a branch.

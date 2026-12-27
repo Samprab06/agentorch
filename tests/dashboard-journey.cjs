@@ -23,6 +23,13 @@ module.exports = {
     await task.locator('.done').click();
     await page.getByRole('button',{name:'Close issue'}).click();
     await expect(task).toHaveCount(0);
+    await page.getByRole('button', {name:'New task'}).click();
+    await page.getByLabel('Task title').fill('Automate '+title);
+    await page.getByLabel('Assign to').selectOption(':laptop');
+    await page.getByRole('button', {name:'Create task'}).click();
+    const job = page.locator('.task').filter({hasText:'Automate '+title});
+    await expect(job).toContainText('Worker · queued');
+    await expect(job.locator('select')).toHaveCount(0);
     await page.locator('#run').click();
     await page.getByRole('button',{name:'Run now'}).click();
     await expect(page.locator('.run').first()).toContainText('Queued');
